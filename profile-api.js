@@ -2,6 +2,7 @@ import { profile, shortProfileLink, douyinAccount } from './src/profile.js';
 import { resolveProfileLink } from './share-profile.js';
 import { createBrowserCollector } from './browser-collector.js';
 import { createLibraryStore, readLibraryBody } from './library-store.js';
+import { createCollectionSchedule, validSchedule } from './collection-schedule.js';
 import { createMediaRegistry, streamMedia } from './media-stream.js';
 
 function decode(value) {
@@ -110,17 +111,26 @@ export function profileApi({ libraryPath } = {}) {
   const collector = createBrowserCollector({ extractNickname, extractVideos, extractVideoEntries, extractAvatar, extractAvatarEntries, extractAccount, extractAccountEntries, extractAccountSearch });
   const library = createLibraryStore(libraryPath);
   const media = createMediaRegistry();
+  const schedule = createCollectionSchedule(library, collector, libraryPath ? `${libraryPath}.schedule.json` : undefined);
   const middleware = async (request, response, next) => {
     const url = new URL(request.url, 'http://localhost');
-    if (!['/api/profile', '/api/comments', '/api/playback', '/api/media', '/api/browser/status', '/api/browser/login', '/api/browser/finish', '/api/library', '/api/library/migrate', '/api/library/changes'].includes(url.pathname)) return next();
+    if (!['/api/profile', '/api/comments', '/api/playback', '/api/media', '/api/browser/status', '/api/browser/login', '/api/browser/finish', '/api/library', '/api/library/migrate', '/api/library/changes', '/api/schedule'].includes(url.pathname)) return next();
     response.setHeader('Content-Type', 'application/json; charset=utf-8');
     response.setHeader('Cache-Control', 'no-store');
     const send = (status, data) => { response.statusCode = status; response.end(JSON.stringify(data)); };
-    const write = ['/api/browser/login', '/api/browser/finish', '/api/library/migrate', '/api/library/changes'].includes(url.pathname);
+    const write = (url.pathname === '/api/schedule' && request.method === 'POST') || ['/api/browser/login', '/api/browser/finish', '/api/library/migrate', '/api/library/changes'].includes(url.pathname);
     if (request.method !== (write ? 'POST' : 'GET') && !(url.pathname === '/api/media' && request.method === 'HEAD')) return send(405, { error: '请求方法不支持。' });
     const sameOrigin = `http://${request.headers.host}`;
     if ((request.headers.origin && request.headers.origin !== sameOrigin) || request.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: '请求来源无效。' });
     try {
+      if (url.pathname === '/api/schedule') {
+        if (write) {
+          const value = await readLibraryBody(request);
+          if (!validSchedule(value)) return send(400, { error: '请输入有效的每日抓取时间。' });
+          return send(200, await schedule.set(value));
+        }
+        return send(200, await schedule.get());
+      }
       if (url.pathname === '/api/library') return send(200, await library.get());
       if (url.pathname === '/api/library/migrate') return send(200, await library.migrate(await readLibraryBody(request)));
       if (url.pathname === '/api/library/changes') return send(200, await library.change(await readLibraryBody(request)));
@@ -181,6 +191,6 @@ export function profileApi({ libraryPath } = {}) {
       return send(503, { error: '浏览器抓取失败，请确认 Chrome 或 Edge 已安装，并打开登录窗口后重试。' });
     }
   };
-  const attach = server => { server.middlewares.use(middleware); server.httpServer?.once('close', () => { collector.close(); }); };
+  const attach = server => { server.middlewares.use(middleware); schedule.start(); server.httpServer?.once('close', () => { schedule.stop(); collector.close(); }); };
   return { name: 'douyin-profile-api', configureServer: attach, configurePreviewServer: attach };
 }

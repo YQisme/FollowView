@@ -491,7 +491,11 @@ onMounted(async () => {
 function scheduleRefresh() {
   clearInterval(refreshTimer);
   if (!settings.refreshMinutes) return;
-  refreshTimer = setInterval(() => {
+  refreshTimer = setInterval(async () => {
+    try {
+      const response = await fetch('/api/schedule');
+      if (response.ok && (await response.json()).enabled) return;
+    } catch { return; }
     if (authors.value.length && !syncing.value && !loginOpen.value && !loginBusy.value) syncAuthors(authors.value);
   }, settings.refreshMinutes * 60 * 1000);
 }

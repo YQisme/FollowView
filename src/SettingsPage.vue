@@ -1,10 +1,28 @@
 <script setup>
-import { reactive } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { defaultSettings } from './settings.js';
 
 const props = defineProps({ settings: { type: Object, required: true } });
 const emit = defineEmits(['save']);
 const draft = reactive({ ...props.settings });
+const schedule = reactive({ enabled: false, time: '08:00', timezone: '', lastRun: '' });
+const scheduleReady = ref(false);
+const scheduleBusy = ref(false);
+const scheduleMessage = ref('');
+async function requestSchedule(save = false) {
+  scheduleBusy.value = true;
+  scheduleMessage.value = '';
+  try {
+    const response = await fetch('/api/schedule', save ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: schedule.enabled, time: schedule.time }) } : {});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || '定时抓取设置不可用。');
+    Object.assign(schedule, result);
+    scheduleReady.value = true;
+    if (save) scheduleMessage.value = '统一抓取时间已保存。';
+  } catch (error) { scheduleMessage.value = error.message; }
+  finally { scheduleBusy.value = false; }
+}
+onMounted(() => requestSchedule());
 </script>
 
 <template>
@@ -29,6 +47,16 @@ const draft = reactive({ ...props.settings });
         <label class="settings-row"><span><strong>自动刷新间隔</strong><small>页面打开期间自动获取关注创作者的新作品</small></span><select v-model.number="draft.refreshMinutes"><option :value="0">关闭</option><option v-for="minutes in [5, 10, 15, 30, 60]" :key="minutes" :value="minutes">{{ minutes }} 分钟</option></select></label>
       </section>
       <div class="settings-actions"><button type="button" class="secondary" @click="Object.assign(draft, defaultSettings)">恢复默认</button><button class="primary" type="submit">保存设置</button></div>
+    </form>
+    <form class="schedule-form" @submit.prevent="requestSchedule(true)">
+      <section class="settings-group">
+        <h2>统一抓取</h2>
+        <label class="settings-row"><span><strong>每日定时抓取</strong><small>按服务端时间抓取全部关注创作者，开启后暂停各设备的间隔刷新</small></span><input v-model="schedule.enabled" type="checkbox" class="settings-switch" :disabled="!scheduleReady || scheduleBusy"></label>
+        <label class="settings-row"><span><strong>每日抓取时间</strong><small>服务端时区 {{ schedule.timezone || '加载中' }}，服务运行时生效</small></span><input v-model="schedule.time" type="time" required :disabled="!scheduleReady || scheduleBusy || !schedule.enabled"></label>
+        <p v-if="schedule.lastRun" class="schedule-status">最近抓取：{{ schedule.lastRun }}</p>
+        <p v-if="scheduleMessage" role="status" class="schedule-status">{{ scheduleMessage }}</p>
+      </section>
+      <div class="settings-actions"><button type="button" class="secondary" :disabled="scheduleBusy" @click="requestSchedule()">刷新状态</button><button class="primary" :disabled="!scheduleReady || scheduleBusy" type="submit">保存抓取时间</button></div>
     </form>
   </section>
 </template>

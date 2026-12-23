@@ -31,3 +31,6 @@ dialog textarea.profile-input{height:94px;min-height:70px;resize:vertical;overfl
   .settings-row select { min-width: 100px; min-height: 44px; }
   .settings-actions button { min-height: 44px; }
 }
+.schedule-form { margin-top: 28px; }
+.settings-row input[type="time"] { min-height: 40px; border: 1px solid var(--border); border-radius: 7px; padding: 8px; background: white; color: #454d67; }
+.schedule-status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
