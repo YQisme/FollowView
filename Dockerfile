@@ -14,7 +14,9 @@ RUN yarn install --frozen-lockfile \
 COPY . .
 RUN yarn build \
     && mkdir -p .zhikan-data .douyin-session \
-    && chown -R node:node /app/.zhikan-data /app/.douyin-session
+    && chown -R node:node /app/.zhikan-data /app/.douyin-session \
+    && mkdir -p /tmp/.X11-unix \
+    && chmod 1777 /tmp/.X11-unix
 
 LABEL org.opencontainers.image.source="https://github.com/YQisme/FollowView"
 USER node
