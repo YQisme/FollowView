@@ -9,3 +9,25 @@ dialog textarea.profile-input{height:94px;min-height:70px;resize:vertical;overfl
 .detail-player{height:min(65vh,650px);background:#111725;display:grid;place-items:center;border-radius:7px;overflow:hidden}.detail-player video{width:100%;height:100%;object-fit:contain;display:block}@media(max-width:768px){.detail-player{height:min(46dvh,450px)}}
 .detail-actions{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}.detail-actions .primary{min-height:42px}.detail-actions a{margin-top:0!important}
 .avatar{overflow:hidden}.avatar>img{width:100%;height:100%;object-fit:cover;display:block}.avatar>span{width:auto!important;text-align:center}.card-author{display:flex;align-items:center;gap:6px}.card-author .avatar{width:20px!important;height:20px!important;font-size:10px!important}.card-author>span:last-child{min-width:0;overflow-wrap:anywhere}
+
+.settings-page { max-width: 760px; }
+.settings-heading { margin: 16px 0 28px; }
+.settings-heading p { color: var(--muted); margin: 0; }
+.settings-group { background: white; border: 1px solid var(--border); border-radius: 11px; margin: 0 0 18px; padding: 20px 22px 4px; }
+.settings-group h2 { margin: 0; font-size: 16px; color: var(--blue); }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 0; }
+.settings-row + .settings-row { border-top: 1px solid var(--border); }
+.settings-row strong, .settings-row small { display: block; }
+.settings-row small { color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.settings-row select { min-width: 124px; color: #454d67; }
+.settings-switch { appearance: none; flex: none; width: 44px; height: 25px; border-radius: 15px; margin: 0; background: #cbd0df; cursor: pointer; display: grid; align-items: center; padding: 3px; }
+.settings-switch::before { content: ''; width: 19px; height: 19px; border-radius: 50%; background: white; }
+.settings-switch:checked { background: var(--blue); justify-items: end; }
+.settings-actions { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 768px) {
+  .settings-heading { margin: 8px 0 20px; }
+  .settings-group { padding: 16px 14px 3px; }
+  .settings-row { gap: 10px; }
+  .settings-row select { min-width: 100px; min-height: 44px; }
+  .settings-actions button { min-height: 44px; }
+}

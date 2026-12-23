@@ -4,15 +4,18 @@ import { profile, shortProfileLink, douyinAccount } from './profile.js';
 import { publishedTime, newestFirst } from './video-time.js';
 import CommentsPanel from './CommentsPanel.vue';
 import AuthorAvatar from './AuthorAvatar.vue';
+import SettingsPage from './SettingsPage.vue';
+import { readSettings, saveSettings } from './settings.js';
 import { createLibraryClient } from './library-client.js';
 
 const storageKey = 'zhikan-feed-v1';
 let initial = { authors: [], videos: [] };
 try { initial = JSON.parse(localStorage.getItem(storageKey)) || initial; } catch {}
 const state = reactive(initial);
-const view = ref('all');
+const settings = reactive(readSettings());
+const view = ref(settings.home);
 const search = ref('');
-const sort = ref('new');
+const sort = ref(settings.sort);
 const modal = ref(null);
 const player = ref(null);
 const detailOpen = ref(false);
@@ -29,7 +32,7 @@ const sourceIndex = ref(0);
 const playbackLoading = ref(false);
 const playbackError = ref('');
 const recommendationEnded = ref(false);
-const recommendationMuted = ref(true);
+const recommendationMuted = ref(settings.muted);
 const recommendationPanel = ref('queue');
 const mobilePanelOpen = ref(false);
 const preparingDownloads = reactive(new Set());
@@ -88,7 +91,7 @@ const lookupKey = computed(() => shortProfileLink(form.profile) || douyinAccount
 const authorProfile = computed(() => profile(form.profile) || (lookupKey.value && lookupKey.value === resolvedLookup.value ? resolvedProfile.value : ''));
 
 const libraryClient = createLibraryClient(state, storageKey, message => { libraryStatus.value = message; }, () => {
-  if (!['recommend', 'all', 'unwatched', 'saved'].includes(view.value) && !state.authors.some(author => author.id === view.value)) view.value = 'all';
+  if (!['recommend', 'all', 'unwatched', 'saved', 'settings'].includes(view.value) && !state.authors.some(author => author.id === view.value)) view.value = 'all';
 });
 function save() { libraryClient.save(); }
 function createAuthorId() {
@@ -480,10 +483,30 @@ onMounted(async () => {
     }
     if (missingMetadata.length) await libraryClient.sync();
   }
-  refreshTimer = setInterval(() => { if (authors.value.length && !syncing.value && !loginOpen.value && !loginBusy.value) syncAuthors(authors.value); }, 10 * 60 * 1000);
+  scheduleRefresh();
+  if (view.value === 'recommend' && !recommendationId.value) startRecommendation();
   libraryTimer = setInterval(() => { if (!document.hidden) libraryClient.sync(); }, 5000);
   document.addEventListener('visibilitychange', refreshLibrary);
 });
+function scheduleRefresh() {
+  clearInterval(refreshTimer);
+  if (!settings.refreshMinutes) return;
+  refreshTimer = setInterval(() => {
+    if (authors.value.length && !syncing.value && !loginOpen.value && !loginBusy.value) syncAuthors(authors.value);
+  }, settings.refreshMinutes * 60 * 1000);
+}
+function updateSettings(next) {
+  try {
+    saveSettings(next);
+    Object.assign(settings, next);
+    sort.value = settings.sort;
+    recommendationMuted.value = settings.muted;
+    scheduleRefresh();
+    toast('设置已保存');
+  } catch {
+    toast('设置保存失败，请检查浏览器存储权限。');
+  }
+}
 function refreshLibrary() { if (!document.hidden) libraryClient.sync(); }
 onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); document.removeEventListener('visibilitychange', refreshLibrary); clearTimeout(timer); clearInterval(refreshTimer); clearInterval(libraryTimer); commentRequest?.abort(); playbackRequest?.abort(); });
 </script>
@@ -493,6 +516,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
     <a class="brand" href="/" aria-label="只看首页"><span class="logo">▶</span><span>只看<span class="brand-dot">.</span><small>我的抖音订阅</small></span></a>
     <nav aria-label="视频分类">
       <button v-for="tab in tabs" :key="tab.id" class="nav" :class="{ active: view === tab.id }" @click="view = tab.id"><span>{{ tab.icon }}</span>{{ tab.id === 'saved' ? '已收藏' : tab.label }} <b>{{ counts[tab.id] }}</b></button>
+      <button class="nav" :class="{ active: view === 'settings' }" :aria-current="view === 'settings' ? 'page' : undefined" @click="view = 'settings'"><span aria-hidden="true">⚙</span>设置</button>
     </nav>
     <div class="section-label">我的关注 <button aria-label="添加关注" @click="addAuthor">＋</button></div>
     <div id="authors">
@@ -503,10 +527,13 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
   </aside>
   <nav class="mobile-nav" aria-label="手机版底部导航">
     <button v-for="tab in tabs" :key="tab.id" :class="{ active: view === tab.id || (tab.id === 'all' && selectedAuthor) }" :aria-current="view === tab.id || (tab.id === 'all' && selectedAuthor) ? 'page' : undefined" @click="view = tab.id"><span aria-hidden="true">{{ tab.icon }}</span><span>{{ tab.id === 'all' ? '关注' : tab.label }}</span></button>
+    <button :class="{ active: view === 'settings' }" :aria-current="view === 'settings' ? 'page' : undefined" @click="view = 'settings'"><span aria-hidden="true">⚙</span><span>设置</span></button>
   </nav>
   <main>
+    <SettingsPage v-if="view === 'settings'" :settings="settings" @save="updateSettings" />
+    <template v-else>
     <header><div class="status"><span></span> 私人订阅空间</div><div class="actions"><button class="secondary" :disabled="syncing || loginBusy" @click="toggleLogin">{{ loginBusy ? '正在处理…' : loginOpen ? '完成登录' : '抖音登录' }}</button><button class="secondary" :disabled="syncing || loginOpen || loginBusy || !authors.length" @click="syncAuthors(selectedAuthor ? [selectedAuthor] : authors)">{{ syncing ? '抓取中…' : '↻ 刷新作品' }}</button><button class="secondary" @click="importVideos">＋ 导入作品</button><button class="primary" @click="addAuthor">添加关注</button></div></header>
-    <section class="intro"><div><p class="kicker">抖音 / 关注精选</p><h1>{{ heading }}</h1><p id="subtitle">{{ view === 'recommend' ? '来自全部关注创作者的最新作品，按发布时间连续播放。' : '专注于你想看的创作者，按作品收录时间浏览。' }}</p></div><div class="count"><strong>{{ authors.length }}</strong><span>位关注创作者</span></div></section>
+    <section class="intro"><div><p class="kicker">抖音 / 关注精选</p><h1>{{ heading }}</h1><p id="subtitle">{{ view === 'recommend' ? '来自全部关注创作者的最新作品，按发布时间浏览。' : '专注于你想看的创作者，按作品收录时间浏览。' }}</p></div><div class="count"><strong>{{ authors.length }}</strong><span>位关注创作者</span></div></section>
     <div class="toolbar"><div class="tabs"><button v-for="tab in tabs" :key="tab.id" class="tab" :class="{ active: view === tab.id }" @click="view = tab.id">{{ tab.label }}</button></div><label v-if="view !== 'recommend'" class="search">⌕ <input v-model="search" placeholder="搜索作品或作者" aria-label="搜索作品或作者"></label><select v-if="view !== 'recommend'" v-model="sort" aria-label="排序"><option value="new">最近收录</option><option value="old">最早收录</option></select><button v-else class="secondary" :disabled="!videos.length" @click="startRecommendation">从最新开始</button></div>
     <p v-if="syncStatus" class="sync-status" role="status">{{ syncStatus }}</p>
     <p v-if="libraryStatus" class="sync-status" role="status">{{ libraryStatus }} 本地修改将在恢复连接后同步。</p>
@@ -517,7 +544,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
           <div class="recommendation-screen">
             <div v-if="recommendationEnded" class="playback-state"><div class="playback-symbol">✓</div><h2>本轮播放已完成</h2><button class="primary" @click="startRecommendation">从最新开始</button></div>
             <div v-else-if="playbackLoading" class="playback-state"><div class="playback-symbol">▶</div><p role="status">正在加载视频…</p></div>
-            <video v-else-if="playbackSource" :key="`${recommendedVideo.id}-${sourceIndex}`" :src="playbackSource" :muted="recommendationMuted" controls autoplay playsinline :poster="recommendedVideo.cover || undefined" @play="onRecommendationPlay" @ended="stepRecommendation(1)" @error="onPlaybackError" @volumechange="recommendationMuted = $event.target.muted"></video>
+            <video v-else-if="playbackSource" :key="`${recommendedVideo.id}-${sourceIndex}`" :src="playbackSource" :muted="recommendationMuted" controls autoplay playsinline :poster="recommendedVideo.cover || undefined" @play="onRecommendationPlay" @ended="settings.autoNext && stepRecommendation(1)" @error="onPlaybackError" @volumechange="recommendationMuted = $event.target.muted"></video>
             <div v-else class="playback-state"><div class="playback-symbol">▶</div><p role="status">{{ playbackError || '视频暂时无法播放' }}</p><button class="primary" @click="selectRecommendation(recommendedVideo)">重新加载</button></div>
           </div>
           <div class="recommendation-information"><div class="recommendation-author"><AuthorAvatar :author="authorById(recommendedVideo.author)" />{{ authorName(recommendedVideo.author) }}<span class="recommendation-date">{{ recommendationDate(recommendedVideo) }}</span></div><h2>{{ recommendedVideo.title }}</h2><div class="recommendation-controls"><button class="secondary" :disabled="recommendationIndex <= 0" @click="stepRecommendation(-1)"><span aria-hidden="true">⏮</span><span>上一条</span></button><button class="primary" :disabled="recommendationIndex >= recommendedQueue.length - 1" @click="stepRecommendation(1)"><span>下一条</span><span aria-hidden="true">⏭</span></button><button class="secondary" @click="toggle(recommendedVideo, 'saved')">{{ recommendedVideo.saved ? '★ 已收藏' : '☆ 收藏' }}</button><button class="secondary" :disabled="preparingDownloads.has(recommendedVideo.id)" @click="downloadVideo(recommendedVideo)">{{ preparingDownloads.has(recommendedVideo.id) ? '准备中' : '下载' }}</button><button class="secondary mobile-only" @click="openMobilePanel('comments')">评论</button><button class="secondary mobile-only" @click="openMobilePanel('queue')">队列</button><span class="recommendation-progress">{{ recommendationIndex + 1 }} / {{ recommendedQueue.length }}</span></div></div>
@@ -535,6 +562,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
         <article v-for="video in filteredVideos" :key="video.id" class="card"><button class="cover" :aria-label="`播放${video.title}`" @click="play(video)"><img v-if="video.cover && /^https:\/\//.test(video.cover)" :src="video.cover" alt="" loading="lazy" referrerpolicy="no-referrer" @error="video.cover = ''"><span>▶</span></button><div class="card-body"><h3>{{ video.title }}</h3><p class="card-author"><AuthorAvatar :author="authorById(video.author)" /><span>{{ authorName(video.author) }} · {{ new Date(video.added).toLocaleDateString('zh-CN') }}</span></p><div class="card-actions"><button @click="toggle(video, 'watched')">{{ video.watched ? '已看 ✓' : '待看' }}</button><button @click="toggle(video, 'saved')">{{ video.saved ? '★ 已收藏' : '☆ 收藏' }}</button><button :disabled="preparingDownloads.has(video.id)" @click="downloadVideo(video)">{{ preparingDownloads.has(video.id) ? '准备中' : '下载' }}</button><button aria-label="移除作品" @click="removeVideo(video)">移除</button></div></div></article>
       </div>
     </section>
+    </template>
   </main>
   <dialog ref="modal" @close="mode = ''">
     <form @submit.prevent="submit">
@@ -542,7 +570,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
       <template v-if="mode === 'add'"><p>输入抖音号，或粘贴作者主页、分享短链接及整段分享文案。</p><label for="profile">抖音号或主页链接</label><textarea id="profile" class="profile-input" v-model="form.profile" required placeholder="输入抖音号，或粘贴 https://v.douyin.com/…"></textarea><p v-if="authorProfile && lookupKey">已解析主页：<a :href="authorProfile" target="_blank" rel="noopener noreferrer">查看作者主页 ↗</a></p><label for="name">创作者昵称</label><input id="name" v-model="form.name" required maxlength="60" :placeholder="resolvingName ? '正在解析…' : '自动解析或手动填写'"><p v-if="lookupStatus" role="status">{{ lookupStatus }}</p><p v-if="loginOpen">请在打开的浏览器中登录抖音，完成后点击下方按钮。</p><button type="button" class="secondary" :disabled="loginBusy || syncing" @click="toggleLogin">{{ loginBusy ? '正在处理…' : loginOpen ? '完成登录' : '打开抖音登录窗口' }}</button></template>
       <template v-if="mode === 'import'"><p>选择创作者，粘贴其抖音网页版视频地址或视频 ID，每行一条。</p><label for="author">创作者</label><select id="author" v-model="form.author"><option v-for="author in authors" :key="author.id" :value="author.id">{{ author.name }}</option></select><label for="links">作品地址</label><textarea id="links" v-model="form.links" required placeholder="https://www.douyin.com/video/…"></textarea><p>请确认这些视频均出自所选创作者。</p></template>
       <template v-if="mode === 'manage' && managedAuthor"><p><a :href="managedAuthor.url" target="_blank" rel="noopener noreferrer">打开抖音主页 ↗</a></p><label for="edit-name">创作者昵称</label><input id="edit-name" v-model="form.name" required maxlength="60"><p><button type="button" class="danger" @click="removeAuthor">取消关注并移除其作品</button></p></template>
-      <template v-if="mode === 'help'"><p>1. 点击「抖音登录」打开独立的浏览器窗口，在抖音网站完成登录，再点击「完成登录」。登录会话保存在本机。</p><p>2. 添加创作者主页链接，应用自动解析昵称并抓取作品。</p><p>3. 点击「刷新作品」即时同步。页面打开期间，每十分钟自动刷新关注的创作者。</p><p>同一局域网内的设备共享关注、视频、收藏与观看记录，也可手动导入作品链接。</p></template>
+      <template v-if="mode === 'help'"><p>1. 点击「抖音登录」打开独立的浏览器窗口，在抖音网站完成登录，再点击「完成登录」。登录会话保存在本机。</p><p>2. 添加创作者主页链接，应用自动解析昵称并抓取作品。</p><p>3. 点击「刷新作品」即时同步。页面打开期间，按设置中的自动刷新间隔获取关注创作者的新作品。</p><p>同一局域网内的设备共享关注、视频、收藏与观看记录，也可手动导入作品链接。</p></template>
       <template v-if="mode === 'receive' && incoming"><p>从 <a :href="incoming.profile" target="_blank" rel="noopener noreferrer">抖音作者主页</a> 找到 {{ incoming.videos.length }} 条作品。请核对均属于该创作者。</p><p v-if="incomingAuthor">创作者：{{ incomingAuthor.name }}</p><template v-else><label for="incoming-name">创作者昵称</label><input id="incoming-name" v-model="form.name" maxlength="60" required></template><div class="incoming-list"><label v-for="(video, index) in incoming.videos" :key="index"><input v-model="form.chosen" type="checkbox" :value="index">{{ video.title || video.id }}</label></div></template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="form-actions"><button type="button" class="secondary" @click="modal.close()">关闭</button><button v-if="submitLabel" type="submit" class="primary">{{ submitLabel }}</button></div>
@@ -552,7 +580,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
     <template v-if="currentVideo && detailOpen">
       <div class="player-head"><h2>{{ currentVideo.title }}</h2><button aria-label="关闭播放器" @click="player.close()">✕</button></div>
       <div class="video-detail">
-        <div class="video-pane"><div class="detail-player"><div v-if="playbackLoading" class="playback-state"><p role="status">正在加载原生视频…</p></div><video v-else-if="playbackSource" :key="`${currentVideo.id}-${sourceIndex}`" :src="playbackSource" controls autoplay playsinline :muted="true" :poster="currentVideo.cover || undefined" @error="onPlaybackError"></video><div v-else class="playback-state"><p role="status">{{ playbackError || '视频暂时无法播放' }}</p><button class="primary" @click="loadNativePlayback(currentVideo)">重新加载</button></div></div><div class="detail-actions"><button class="primary" :disabled="preparingDownloads.has(currentVideo.id)" @click="downloadVideo(currentVideo)">{{ preparingDownloads.has(currentVideo.id) ? '正在准备…' : '下载视频' }}</button><a :href="`https://www.douyin.com/video/${currentVideo.id}`" target="_blank" rel="noopener noreferrer">在抖音打开 ↗</a></div></div>
+        <div class="video-pane"><div class="detail-player"><div v-if="playbackLoading" class="playback-state"><p role="status">正在加载原生视频…</p></div><video v-else-if="playbackSource" :key="`${currentVideo.id}-${sourceIndex}`" :src="playbackSource" controls autoplay playsinline :muted="settings.muted" :poster="currentVideo.cover || undefined" @error="onPlaybackError"></video><div v-else class="playback-state"><p role="status">{{ playbackError || '视频暂时无法播放' }}</p><button class="primary" @click="loadNativePlayback(currentVideo)">重新加载</button></div></div><div class="detail-actions"><button class="primary" :disabled="preparingDownloads.has(currentVideo.id)" @click="downloadVideo(currentVideo)">{{ preparingDownloads.has(currentVideo.id) ? '正在准备…' : '下载视频' }}</button><a :href="`https://www.douyin.com/video/${currentVideo.id}`" target="_blank" rel="noopener noreferrer">在抖音打开 ↗</a></div></div>
         <CommentsPanel :comments="comments" :loading="commentsLoading || playbackLoading" :error="commentsError" :has-more="commentsHasMore" @refresh="loadComments()" @more="loadComments(Math.min(commentLimit + 20, 100))" />
       </div>
     </template>
