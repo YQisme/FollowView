@@ -13,8 +13,8 @@ RUN yarn install --frozen-lockfile \
 
 COPY . .
 RUN yarn build \
-    && mkdir -p .zhikan-data .douyin-session \
-    && chown -R node:node /app/.zhikan-data /app/.douyin-session \
+    && mkdir -p .zhikan-data .douyin-session node_modules/.vite-temp \
+    && chown -R node:node /app/.zhikan-data /app/.douyin-session /app/node_modules/.vite-temp \
     && mkdir -p /tmp/.X11-unix \
     && chmod 1777 /tmp/.X11-unix
 
