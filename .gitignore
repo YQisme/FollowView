@@ -1,0 +1,40 @@
+# Dependencies and package caches
+node_modules/
+.yarn-cache/
+.yarn-integrity
+.vite/
+
+# Build output
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+
+# Local application data and Playwright login sessions
+.douyin-session/
+.zhikan-data/
+
+# Test output and logs
+test-results/
+playwright-report/
+playwright/.cache/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo

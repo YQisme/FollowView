@@ -1,0 +1,131 @@
+.mobile-nav, .mobile-only { display: none; }
+
+@media (max-width: 768px) {
+  :root { --mobile-nav-height: 60px; }
+  body {
+    display: block;
+    min-width: 0;
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    overflow-x: clip;
+  }
+  aside {
+    position: static;
+    height: auto;
+    gap: 10px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  aside nav, aside .help { display: none; }
+  .brand { margin: 0; font-size: 22px; }
+  .brand .logo { width: 35px; height: 35px; border-radius: 11px; font-size: 15px; }
+  .brand small { display: none; }
+  .section-label { padding: 0; }
+  .section-label button { min-width: 44px; min-height: 36px; }
+  #authors { display: flex; margin: 0; overflow-x: auto; scrollbar-width: none; }
+  #authors::-webkit-scrollbar { display: none; }
+  .author { flex: none; gap: 2px; }
+  .author .nav { max-width: 165px; min-height: 44px; padding: 7px; }
+  .author-menu { min-width: 32px; min-height: 44px; padding: 5px; }
+  .empty-authors { padding: 0; }
+
+  .mobile-nav {
+    position: fixed;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    z-index: 30;
+    inset: auto 0 0;
+    margin: 0;
+    gap: 0;
+    min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    padding: 4px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--border);
+    background: #fff;
+  }
+  .mobile-nav button { display: grid; place-content: center; justify-items: center; gap: 2px; color: #737b91; min-height: 53px; font-size: 12px; font-weight: 600; }
+  .mobile-nav button span:first-child { font-size: 22px; line-height: 1.1; }
+  .mobile-nav button.active { color: var(--blue); }
+  .mobile-nav button.active span:first-child { font-weight: 850; }
+  .mobile-only { display: inline-flex; }
+
+  main { width: 100%; min-width: 0; padding: 14px max(12px, env(safe-area-inset-right)) 20px max(12px, env(safe-area-inset-left)); }
+  header { gap: 0; }
+  header .status { display: none; }
+  header .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px; }
+  header .actions button { min-height: 44px; padding: 9px 5px; }
+  .intro { margin: 23px 0 16px; align-items: center; }
+  .intro h1 { font-size: 29px; letter-spacing: -1px; }
+  .intro .kicker { display: none; }
+  .intro #subtitle { font-size: 12px; }
+  .count strong { font-size: 23px; }
+  .count span { font-size: 10px; }
+  .toolbar { display: flex; flex-wrap: nowrap; gap: 8px; padding-bottom: 10px; }
+  .toolbar .tabs { display: none; }
+  .toolbar .search { flex: 1; min-width: 0; min-height: 44px; }
+  .search input { min-width: 0; max-width: none; width: 100%; font-size: 16px; }
+  .toolbar select, .toolbar > button { min-height: 44px; font-size: 13px; }
+  .empty { min-height: 300px; padding: 16px; margin-top: 15px; }
+  .empty h2 { font-size: 19px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+  .card { min-width: 0; }
+  .cover { aspect-ratio: 9 / 12; }
+  .card-body { padding: 9px; }
+  .card-body h3 { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-body p { font-size: 11px; }
+  .card-actions { justify-content: space-between; flex-wrap: wrap; gap: 0; }
+  .card-actions button { padding: 5px 2px; min-height: 38px; font-size: 12px; }
+
+  body:has(.recommendation-layout) aside { display: none; }
+  main:has(.recommendation-layout) { position: relative; padding-top: calc(10px + env(safe-area-inset-top)); }
+  main:has(.recommendation-layout) header, main:has(.recommendation-layout) .count, main:has(.recommendation-layout) #subtitle { display: none; }
+  main:has(.recommendation-layout) .intro { margin: 0 0 12px; min-height: 44px; }
+  main:has(.recommendation-layout) .intro h1 { margin: 0; font-size: 25px; }
+  main:has(.recommendation-layout) .toolbar { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); border: 0; padding: 0; }
+  main:has(.recommendation-layout) .toolbar > button { padding: 7px 12px; }
+  main:has(.recommendation-layout) .sync-status { font-size: 11px; margin: 0 0 8px; max-height: 2.8em; overflow: auto; }
+  .recommendation-layout { display: block; margin-top: 0; }
+  .recommendation-main { border-radius: 11px; }
+  .recommendation-screen { height: clamp(245px, calc(100dvh - 310px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 760px); min-height: 0; }
+  .recommendation-information { padding: 10px; }
+  .recommendation-author { font-size: 13px; gap: 6px; }
+  .recommendation-date { width: auto; margin-left: auto; font-size: 10px; }
+  .recommendation-information h2 { font-size: 15px; line-height: 1.4; margin: 8px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .recommendation-controls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 9px; }
+  .recommendation-controls .secondary, .recommendation-controls .primary { font-size: 11px; padding: 4px 2px; min-height: 42px; gap: 2px; white-space: nowrap; }
+  .recommendation-progress { grid-column: 1 / -1; margin: 0; text-align: right; font-size: 11px; }
+  .playback-warning { display: flex; gap: 4px; align-items: center; margin: 4px 0; font-size: 11px; }
+  .playback-warning span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playback-warning button { flex: none; min-height: 30px; }
+  .recommendation-side { display: none; }
+  body:has(.mobile-panel-open) { overflow-y: hidden; }
+  .recommendation-side.mobile-panel-open { display: flex; position: fixed; inset: auto 0 0; z-index: 42; border-radius: 18px 18px 0 0; max-height: 78dvh; min-height: min(400px, 58dvh); flex-direction: column; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 32px #11172525; }
+  .mobile-panel-backdrop { position: fixed; inset: 0; z-index: 41; background: #161e4080; }
+  .recommendation-side-tabs { padding: 8px 12px; flex-shrink: 0; }
+  .recommendation-side-tabs .tab { min-height: 44px; }
+  .mobile-panel-close { margin-left: auto; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; font-size: 17px; }
+  .recommendation-queue, .recommendation-side .comments-pane { flex: 1; height: min(62dvh, 550px); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .queue-item { min-height: 76px; }
+  .comments-head button, .more-comments { min-height: 42px; }
+
+  dialog { width: min(calc(100% - 20px), 480px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 18px; overflow-y: auto; }
+  dialog input, dialog textarea, dialog select { font-size: 16px; min-height: 44px; }
+  dialog .form-actions { position: sticky; bottom: -18px; padding: 12px 0 0; background: white; }
+  dialog .form-actions button { flex: 1; min-height: 46px; }
+  dialog button.secondary { min-height: 44px; }
+  #player { width: calc(100% - 16px); max-height: calc(100dvh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 12px; }
+  .player-head { position: sticky; top: -12px; background: white; z-index: 3; padding: 5px 0; }
+  .player-head h2 { font-size: 16px; margin: 0; }
+  .player-head button { min-width: 44px; min-height: 44px; }
+  .video-detail { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #player iframe { height: min(46dvh, 450px); }
+  #player .comments-pane { height: min(48dvh, 470px); }
+  #toast { left: 12px; right: 12px; bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 10px); text-align: center; z-index: 50; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 350px) {
+  .recommendation-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .recommendation-progress { grid-column: auto; align-self: center; }
+  .recommendation-screen { height: clamp(220px, calc(100dvh - 365px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 520px); }
+  .card-actions button { font-size: 11px; }
+}

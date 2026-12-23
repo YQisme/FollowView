@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "只看 · 抖音作品收录",
+  "version": "1.2.0",
+  "description": "将当前抖音创作者主页已加载的作品导入本地订阅页。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://www.douyin.com/user/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["http://127.0.0.1/*", "http://localhost/*"], "js": ["profile-bridge.js"] }],
+  "action": {"default_popup": "popup.html", "default_title": "收录主页作品"}
+}
