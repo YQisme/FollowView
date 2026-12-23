@@ -9,6 +9,12 @@ function readLocal(key, fallback) {
 }
 
 export function createLibraryClient(state, storageKey, onError, onRemote) {
+  if (import.meta.env.MODE === 'pages') {
+    return {
+      sync: async () => {},
+      save: () => localStorage.setItem(storageKey, JSON.stringify(snapshot(state))),
+    };
+  }
   const initial = snapshot(state);
   let saved = initial;
   let migrated = readLocal(migrationKey, false);

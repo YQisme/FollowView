@@ -223,6 +223,10 @@ yarn dev
 
 ## 九、Docker 部署
 
+GitHub Pages 提供静态网页版本，地址为 [https://yqisme.github.io/FollowView/](https://yqisme.github.io/FollowView/)。首次部署需在仓库的 Settings → Pages 中选择 GitHub Actions 为发布来源。
+
+Pages 版本支持手动添加创作者主页、导入视频链接，以及通过当前浏览器保存收藏和观看记录。抖音扫码登录、自动抓取、原生视频播放、评论、下载及跨设备同步需要运行以下 Docker 服务。
+
 推送到 GitHub 的 `main` 分支后，GitHub Actions 自动构建并验证镜像，再发布到 GitHub Container Registry（GHCR）。镜像同时提供 `latest` 和对应 Git 提交 SHA 的标签。
 
 在安装了 Docker 和 Docker Compose 的机器上，下载本仓库中的 `compose.yaml`，在其所在目录执行：

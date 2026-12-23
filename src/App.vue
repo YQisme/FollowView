@@ -9,6 +9,9 @@ import { readSettings, saveSettings } from './settings.js';
 import { createLibraryClient } from './library-client.js';
 
 const storageKey = 'zhikan-feed-v1';
+const pagesMode = import.meta.env.MODE === 'pages';
+const homeUrl = import.meta.env.BASE_URL;
+const backendRequired = '此功能需要运行 FollowView 本地服务。';
 let initial = { authors: [], videos: [] };
 try { initial = JSON.parse(localStorage.getItem(storageKey)) || initial; } catch {}
 const state = reactive(initial);
@@ -123,7 +126,7 @@ watch([() => form.profile, mode, loginOpen], ([input, type, isLoginOpen], _, onC
   if (avatarProfile.value !== knownProfile) { avatarProfile.value = ''; resolvedAvatar.value = ''; }
   if (autoProfile && autoProfile !== knownProfile && form.name === autoName) form.name = '';
   if (autoProfile !== knownProfile) { autoName = ''; autoProfile = ''; }
-  if (type !== 'add' || !url || isLoginOpen) return;
+  if (pagesMode || type !== 'add' || !url || isLoginOpen) return;
   const previousName = form.name;
   const controller = new AbortController();
   const delay = setTimeout(async () => {
@@ -151,6 +154,7 @@ watch([() => form.profile, mode, loginOpen], ([input, type, isLoginOpen], _, onC
   onCleanup(() => { clearTimeout(delay); controller.abort(); });
 });
 async function toggleLogin() {
+  if (pagesMode) return toast(backendRequired);
   if (loginBusy.value) return;
   loginBusy.value = true;
   const finishing = loginOpen.value;
@@ -221,6 +225,7 @@ function addVideos(author, list, notify = true) {
 const pendingAuthors = new Map();
 let activeSync = null;
 function syncAuthors(list) {
+  if (pagesMode) return toast(backendRequired);
   if (loginOpen.value || loginBusy.value) { syncStatus.value = '请先完成抖音登录，再刷新作品。'; return; }
   for (const author of list) pendingAuthors.set(author.id, author);
   if (activeSync) return activeSync;
@@ -261,7 +266,7 @@ function submit() {
       const author = { id: createAuthorId(), name, url, avatar: avatarProfile.value === url ? resolvedAvatar.value : '', account: resolvedAccountProfile.value === url ? resolvedAccount.value : '' };
       state.authors.push(author);
       save(); view.value = author.id;
-      syncAuthors([author]);
+      if (!pagesMode) syncAuthors([author]);
     } else if (mode.value === 'import') {
       const ids = form.links.split(/\n/).map(line => line.trim()).filter(Boolean).map(videoId);
       if (!ids.length || ids.some(id => !id)) throw Error('请使用完整的视频地址或有效视频 ID。');
@@ -322,6 +327,7 @@ function recommendationDate(video) {
   return time ? `${video.publishedAt ? '' : '约 '}${new Date(time).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}` : '发布时间未知';
 }
 async function loadNativePlayback(video) {
+  if (pagesMode) { playbackError.value = backendRequired; return; }
   playbackRequest?.abort();
   const controller = new AbortController();
   playbackRequest = controller;
@@ -343,6 +349,7 @@ async function loadNativePlayback(video) {
   }
 }
 async function downloadVideo(video) {
+  if (pagesMode) return toast(backendRequired);
   if (!video || preparingDownloads.has(video.id)) return;
   preparingDownloads.add(video.id);
   try {
@@ -422,6 +429,7 @@ watch(videos, list => {
   else if (view.value === 'recommend' && !list.length) { playbackRequest?.abort(); recommendationId.value = null; playbackSources.value = []; resetComments(null); }
 });
 async function loadComments(limit = commentLimit.value) {
+  if (pagesMode) { commentsError.value = backendRequired; return; }
   const video = currentVideo.value;
   if (!video) return;
   commentRequest?.abort();
@@ -473,6 +481,10 @@ onMounted(async () => {
   await libraryClient.sync();
   receiveImport();
   window.addEventListener('hashchange', receiveImport);
+  if (pagesMode) {
+    if (view.value === 'recommend' && !recommendationId.value) startRecommendation();
+    return;
+  }
   try { const response = await fetch('/api/browser/status'); if (response.ok) loginOpen.value = (await response.json()).loginOpen; } catch {}
   const missing = authors.value.filter(author => !state.videos.some(video => video.author === author.id));
   if (missing.length) syncAuthors(missing);
@@ -490,7 +502,7 @@ onMounted(async () => {
 });
 function scheduleRefresh() {
   clearInterval(refreshTimer);
-  if (!settings.refreshMinutes) return;
+  if (pagesMode || !settings.refreshMinutes) return;
   refreshTimer = setInterval(async () => {
     try {
       const response = await fetch('/api/schedule');
@@ -517,7 +529,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
 
 <template>
   <aside>
-    <a class="brand" href="/" aria-label="只看首页"><span class="logo">▶</span><span>只看<span class="brand-dot">.</span><small>我的抖音订阅</small></span></a>
+    <a class="brand" :href="homeUrl" aria-label="只看首页"><span class="logo">▶</span><span>只看<span class="brand-dot">.</span><small>我的抖音订阅</small></span></a>
     <nav aria-label="视频分类">
       <button v-for="tab in tabs" :key="tab.id" class="nav" :class="{ active: view === tab.id }" @click="view = tab.id"><span>{{ tab.icon }}</span>{{ tab.id === 'saved' ? '已收藏' : tab.label }} <b>{{ counts[tab.id] }}</b></button>
       <button class="nav" :class="{ active: view === 'settings' }" :aria-current="view === 'settings' ? 'page' : undefined" @click="view = 'settings'"><span aria-hidden="true">⚙</span>设置</button>
@@ -534,6 +546,7 @@ onUnmounted(() => { window.removeEventListener('hashchange', receiveImport); doc
     <button :class="{ active: view === 'settings' }" :aria-current="view === 'settings' ? 'page' : undefined" @click="view = 'settings'"><span aria-hidden="true">⚙</span><span>设置</span></button>
   </nav>
   <main>
+    <p v-if="pagesMode" class="sync-status" role="status">GitHub Pages 版 · 支持手动导入、收藏及观看记录。自动抓取、播放、评论和下载需要本地服务。<a href="https://github.com/YQisme/FollowView#九docker-部署" target="_blank" rel="noopener noreferrer">查看部署说明 ↗</a></p>
     <SettingsPage v-if="view === 'settings'" :settings="settings" @save="updateSettings" />
     <template v-else>
     <header><div class="status"><span></span> 私人订阅空间</div><div class="actions"><button class="secondary" :disabled="syncing || loginBusy" @click="toggleLogin">{{ loginBusy ? '正在处理…' : loginOpen ? '完成登录' : '抖音登录' }}</button><button class="secondary" :disabled="syncing || loginOpen || loginBusy || !authors.length" @click="syncAuthors(selectedAuthor ? [selectedAuthor] : authors)">{{ syncing ? '抓取中…' : '↻ 刷新作品' }}</button><button class="secondary" @click="importVideos">＋ 导入作品</button><button class="primary" @click="addAuthor">添加关注</button></div></header>

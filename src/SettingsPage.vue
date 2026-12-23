@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { defaultSettings } from './settings.js';
 
 const props = defineProps({ settings: { type: Object, required: true } });
+const pagesMode = import.meta.env.MODE === 'pages';
 const emit = defineEmits(['save']);
 const draft = reactive({ ...props.settings });
 const schedule = reactive({ enabled: false, time: '08:00', timezone: '', lastRun: '' });
@@ -22,7 +23,7 @@ async function requestSchedule(save = false) {
   } catch (error) { scheduleMessage.value = error.message; }
   finally { scheduleBusy.value = false; }
 }
-onMounted(() => requestSchedule());
+onMounted(() => { if (!pagesMode) requestSchedule(); });
 </script>
 
 <template>
@@ -48,7 +49,7 @@ onMounted(() => requestSchedule());
       </section>
       <div class="settings-actions"><button type="button" class="secondary" @click="Object.assign(draft, defaultSettings)">恢复默认</button><button class="primary" type="submit">保存设置</button></div>
     </form>
-    <form class="schedule-form" @submit.prevent="requestSchedule(true)">
+    <form v-if="!pagesMode" class="schedule-form" @submit.prevent="requestSchedule(true)">
       <section class="settings-group">
         <h2>统一抓取</h2>
         <label class="settings-row"><span><strong>每日定时抓取</strong><small>按服务端时间抓取全部关注创作者，开启后暂停各设备的间隔刷新</small></span><input v-model="schedule.enabled" type="checkbox" class="settings-switch" :disabled="!scheduleReady || scheduleBusy"></label>
