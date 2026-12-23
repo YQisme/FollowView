@@ -1,0 +1,20 @@
+name: followview
+
+services:
+  followview:
+    image: ghcr.io/yqisme/followview:latest
+    init: true
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "8787:8787"
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - library:/app/.zhikan-data
+      - session:/app/.douyin-session
+
+volumes:
+  library:
+  session:

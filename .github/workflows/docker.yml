@@ -1,0 +1,42 @@
+name: Publish Docker image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-docker-main
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t followview:test .
+
+      - name: Verify application and browser
+        run: |
+          docker run --detach --init --shm-size=1g --name followview-test -p 127.0.0.1:8787:8787 -p 127.0.0.1:6080:6080 followview:test
+          trap 'docker logs followview-test; docker rm -f followview-test' EXIT
+          curl --fail --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8787/api/schedule
+          curl --fail --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:6080/vnc.html > /dev/null
+          docker exec followview-test node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch({ headless: false }); await browser.close();'
+
+      - name: Publish to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag followview:test "$image:$GITHUB_SHA"
+          docker tag followview:test "$image:latest"
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:latest"

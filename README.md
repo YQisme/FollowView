@@ -221,7 +221,24 @@ $env:DOUYIN_HEADLESS = 'false'
 yarn dev
 ~~~
 
-## 九、工作原理与项目结构
+## 九、Docker 部署
+
+推送到 GitHub 的 `main` 分支后，GitHub Actions 自动构建并验证镜像，再发布到 GitHub Container Registry（GHCR）。镜像同时提供 `latest` 和对应 Git 提交 SHA 的标签。
+
+在安装了 Docker 和 Docker Compose 的机器上，下载本仓库中的 `compose.yaml`，在其所在目录执行：
+
+~~~bash
+docker compose pull
+docker compose up -d
+~~~
+
+如果 GitHub Packages 中的镜像为私有，需要先使用有读取包权限的 GitHub 凭据执行 `docker login ghcr.io`。
+
+打开 `http://localhost:8787` 即可使用应用。首次抖音登录时，先点击应用中的「抖音登录」，再打开 `http://localhost:6080/vnc.html` 并连接虚拟浏览器，完成扫码之后，返回应用点击「完成登录」。远程部署时可通过 SSH 转发服务器的 6080 端口，以便在自己的电脑上操作登录窗口。
+
+Compose 将订阅库和登录会话保存在独立的 Docker 数据卷中。更新时再次执行 `docker compose pull` 和 `docker compose up -d` 即可，数据卷会继续保留。应用端口仅适合可信局域网使用，浏览器登录端口默认仅对部署主机开放。
+
+## 十、工作原理与项目结构
 
 应用通过 Playwright 在本机访问抖音网页，读取网页正常返回的公开作者、作品及评论信息。视频播放由 Node.js 获取媒体地址，并通过本地视频流 API 转发给 HTML5 原生播放器，支持 HTTP Range 分段读取及下载。
 

@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+.douyin-session
+.zhikan-data
+.env
+.env.*
+*.local
+*.log
